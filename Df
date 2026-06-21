@@ -1,0 +1,379 @@
+--[[
+    █▀▀▄ ▄▀▀▄ █▀▀▄ █  █ █▄  █ █▀▀▀ ▄▀▀▀ ▄▀▀▀   ▀█▀ █
+    █  █ █▄▄█ █▄▄▀ █▄▄▀ █ █ █ █▀▀  ▀▀▄█ ▀▀▄█    █  ▄
+    ▀▀▀  █  ▀ █  █ █  █ █  ▀█ █▄▄▄ ▄▀▀  ▄▀▀    ▄█▄ █
+    
+    Inspired by premium hubs (As requested from images (2).jpeg)
+--]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Global Configuration States
+local Config = {
+    AutoPlantSeed = false,
+    AutoPlantAll = false,
+    AutoBuyShop = false,
+    AutoBuyPets = false,
+    PlantDelay = 0,
+    SelectedPosition = "Plot 1"
+}
+
+-- Anti-AFK
+LocalPlayer.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new(0, 0))
+end)
+
+-- Destroy existing instances to avoid duplicates
+if CoreGui:FindFirstChild("DARKNESS_X_PREMIUM") then
+    CoreGui.DARKNESS_X_PREMIUM:Destroy()
+end
+
+-- ==========================================
+-- GUI INITIALIZATION (UI Layering matching images (2).jpeg)
+-- ==========================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DARKNESS_X_PREMIUM"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui
+
+-- Main Framework Panel
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 550, 0, 340)
+MainFrame.Position = UDim2.new(0.5, -275, 0.5, -170)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 6)
+MainCorner.Parent = MainFrame
+
+-- Top Window Bar
+local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
+TopBar.Size = UDim2.new(1, 0, 0, 30)
+TopBar.BackgroundColor3 = Color3.fromRGB(28, 24, 24)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+
+local TopCorner = Instance.new("UICorner")
+TopCorner.CornerRadius = UDim.new(0, 6)
+TopCorner.Parent = TopBar
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Size = UDim2.new(1, -40, 1, 0)
+TitleText.Position = UDim2.new(0, 12, 0, 0)
+TitleText.BackgroundTransparency = 1
+TitleText.Text = "DARKNESS X | Version 2.0.0 | discord.gg/darknessx"
+TitleText.TextColor3 = Color3.fromRGB(180, 70, 70)
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+TitleText.Font = Enum.Font.GothamMedium
+TitleText.TextSize = 12
+TitleText.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -30, 0, 0)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+CloseBtn.TextSize = 14
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.Parent = TopBar
+CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+
+-- Left Sidebar Navigation Container
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, 140, 1, -30)
+Sidebar.Position = UDim2.new(0, 0, 0, 30)
+Sidebar.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = MainFrame
+
+local SidebarLayout = Instance.new("UIListLayout")
+SidebarLayout.Parent = Sidebar
+SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+SidebarLayout.Padding = UDim.new(0, 2)
+
+-- Right Content Window Pane
+local ContentContainer = Instance.new("Frame")
+ContentContainer.Name = "ContentContainer"
+ContentContainer.Size = UDim2.new(1, -150, 1, -40)
+ContentContainer.Position = UDim2.new(0, 145, 0, 35)
+ContentContainer.BackgroundTransparency = 1
+ContentContainer.Parent = MainFrame
+
+-- Page Management Systems
+local Pages = {}
+local TabButtons = {}
+
+local function CreatePage(pageName)
+    local PageFrame = Instance.new("ScrollingFrame")
+    PageFrame.Name = pageName .. "Page"
+    PageFrame.Size = UDim2.new(1, 0, 1, 0)
+    PageFrame.BackgroundTransparency = 1
+    PageFrame.BorderSizePixel = 0
+    PageFrame.ScrollBarThickness = 3
+    PageFrame.ScrollBarImageColor3 = Color3.fromRGB(60, 60, 60)
+    PageFrame.Visible = false
+    PageFrame.Parent = ContentContainer
+
+    local PageLayout = Instance.new("UIListLayout")
+    PageLayout.Parent = PageFrame
+    PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    PageLayout.Padding = UDim.new(0, 6)
+
+    Pages[pageName] = PageFrame
+
+    -- Navigation Tab Button Builder
+    local TabBtn = Instance.new("TextButton")
+    TabBtn.Name = pageName .. "Tab"
+    TabBtn.Size = UDim2.new(1, 0, 0, 32)
+    TabBtn.BackgroundTransparency = 1
+    TabBtn.Text = "   " .. pageName
+    TabBtn.TextColor3 = Color3.fromRGB(140, 140, 140)
+    TabBtn.TextXAlignment = Enum.TextXAlignment.Left
+    TabBtn.Font = Enum.Font.GothamSemibold
+    TabBtn.TextSize = 13
+    TabBtn.Parent = Sidebar
+
+    TabButtons[pageName] = TabBtn
+
+    TabBtn.MouseButton1Click:Connect(function()
+        for name, frame in pairs(Pages) do
+            frame.Visible = (name == pageName)
+            TabButtons[name].TextColor3 = (name == pageName) and Color3.fromRGB(230, 230, 230) or Color3.fromRGB(140, 140, 140)
+            TabButtons[name].BackgroundColor3 = (name == pageName) and Color3.fromRGB(26, 26, 26) or Color3.fromRGB(18, 18, 18)
+            TabButtons[name].BackgroundTransparency = (name == pageName) and 0 or 1
+        end
+    end)
+end
+
+-- Initialize Pages mapped to the reference layout
+CreatePage("Home")
+CreatePage("Main")
+CreatePage("Automatically")
+CreatePage("Shop")
+CreatePage("Misc")
+CreatePage("Settings")
+
+-- Default to opening the "Main" Tab active
+Pages["Main"].Visible = true
+TabButtons["Main"].TextColor3 = Color3.fromRGB(230, 230, 230)
+TabButtons["Main"].BackgroundTransparency = 0
+TabButtons["Main"].BackgroundColor3 = Color3.fromRGB(26, 26, 26)
+
+-- ==========================================
+-- INTERACTIVE UI ELEMENT CREATORS (Match elements from images (2).jpeg)
+-- ==========================================
+
+-- 1. Dropdown Selector
+local function CreateDropdown(parentPage, labelText, options, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 35)
+    Frame.BackgroundTransparency = 1
+    Frame.Parent = parentPage
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.4, 0, 1, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = labelText
+    Label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 13
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local DropdownBtn = Instance.new("TextButton")
+    DropdownBtn.Size = UDim2.new(0.55, 0, 0.8, 0)
+    DropdownBtn.Position = UDim2.new(0.45, 0, 0.1, 0)
+    DropdownBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+    DropdownBtn.Text = options[1] .. "  ▼"
+    DropdownBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
+    DropdownBtn.Font = Enum.Font.Gotham
+    DropdownBtn.TextSize = 12
+    DropdownBtn.Parent = Frame
+
+    local DropCorner = Instance.new("UICorner")
+    DropCorner.CornerRadius = UDim.new(0, 4)
+    DropCorner.Parent = DropdownBtn
+
+    local currentIdx = 1
+    DropdownBtn.MouseButton1Click:Connect(function()
+        currentIdx = (currentIdx % #options) + 1
+        DropdownBtn.Text = options[currentIdx] .. "  ▼"
+        callback(options[currentIdx])
+    end)
+end
+
+-- 2. Input Box (Numerical / Text)
+local function CreateTextBox(parentPage, labelText, placeholder, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 35)
+    Frame.BackgroundTransparency = 1
+    Frame.Parent = parentPage
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.4, 0, 1, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = labelText
+    Label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 13
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local Input = Instance.new("TextBox")
+    Input.Size = UDim2.new(0.55, 0, 0.8, 0)
+    Input.Position = UDim2.new(0.45, 0, 0.1, 0)
+    Input.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+    Input.Text = ""
+    Input.PlaceholderText = placeholder
+    Input.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Input.Font = Enum.Font.Gotham
+    Input.TextSize = 12
+    Input.Parent = Frame
+
+    local InputCorner = Instance.new("UICorner")
+    InputCorner.CornerRadius = UDim.new(0, 4)
+    InputCorner.Parent = Input
+
+    Input.FocusLost:Connect(function()
+        callback(Input.Text)
+    end)
+end
+
+-- 3. Premium Toggle Switch (Glow Switch style from images (2).jpeg)
+local function CreateToggle(parentPage, labelText, configKey)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 40)
+    Frame.BackgroundTransparency = 1
+    Frame.Parent = parentPage
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.7, 0, 1, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = labelText
+    Label.TextColor3 = Config[configKey] and Color3.fromRGB(220, 80, 80) or Color3.fromRGB(180, 180, 180)
+    Label.Font = Enum.Font.Gotham
+    Label.TextSize = 13
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local ToggleBG = Instance.new("TextButton")
+    ToggleBG.Size = UDim2.new(0, 38, 0, 20)
+    ToggleBG.Position = UDim2.new(1, -40, 0.25, 0)
+    ToggleBG.BackgroundColor3 = Config[configKey] and Color3.fromRGB(180, 50, 50) or Color3.fromRGB(40, 40, 40)
+    ToggleBG.Text = ""
+    ToggleBG.Parent = Frame
+
+    local ToggleCorner = Instance.new("UICorner")
+    ToggleCorner.CornerRadius = UDim.new(1, 0)
+    ToggleCorner.Parent = ToggleBG
+
+    local SliderBall = Instance.new("Frame")
+    SliderBall.Size = UDim2.new(0, 16, 0, 16)
+    SliderBall.Position = Config[configKey] and UDim2.new(1, -18, 0, 2) or UDim2.new(0, 2, 0, 2)
+    SliderBall.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+    SliderBall.BorderSizePixel = 0
+    SliderBall.Parent = ToggleBG
+
+    local BallCorner = Instance.new("UICorner")
+    BallCorner.CornerRadius = UDim.new(1, 0)
+    BallCorner.Parent = SliderBall
+
+    ToggleBG.MouseButton1Click:Connect(function()
+        Config[configKey] = not Config[configKey]
+        
+        -- Smooth visual toggle animations
+        local targetPos = Config[configKey] and UDim2.new(1, -18, 0, 2) or UDim2.new(0, 2, 0, 2)
+        local targetColor = Config[configKey] and Color3.fromRGB(180, 50, 50) or Color3.fromRGB(40, 40, 40)
+        local textColor = Config[configKey] and Color3.fromRGB(220, 80, 80) or Color3.fromRGB(180, 180, 180)
+
+        TweenService:Create(SliderBall, TweenInfo.new(0.2), {Position = targetPos}):Play()
+        TweenService:Create(ToggleBG, TweenInfo.new(0.2), {BackgroundColor3 = targetColor}):Play()
+        TweenService:Create(Label, TweenInfo.new(0.2), {TextColor3 = textColor}):Play()
+    end)
+end
+
+-- ==========================================
+-- POPULATING INTERFACE ELEMENTS
+-- ==========================================
+
+-- Home Welcome Tab Info
+local WelcomeTxt = Instance.new("TextLabel")
+WelcomeTxt.Size = UDim2.new(1, 0, 0, 40)
+WelcomeTxt.BackgroundTransparency = 1
+WelcomeTxt.Text = "Welcome to DARKNESS X, " .. LocalPlayer.DisplayName
+WelcomeTxt.TextColor3 = Color3.fromRGB(200, 200, 200)
+WelcomeTxt.Font = Enum.Font.GothamMedium
+WelcomeTxt.TextSize = 14
+WelcomeTxt.Parent = Pages["Home"]
+
+-- Main Tab Components
+CreateDropdown(Pages["Main"], "Select Position", {"Plot 1", "Plot 2", "Plot 3", "Plot 4"}, function(value)
+    Config.SelectedPosition = value
+end)
+
+CreateTextBox(Pages["Main"], "Delay To Plants", "0", function(text)
+    local num = tonumber(text)
+    if num then Config.PlantDelay = num end
+end)
+
+CreateToggle(Pages["Main"], "Auto Plants Seed", "AutoPlantSeed")
+CreateToggle(Pages["Main"], "Auto Plants All Seeds", "AutoPlantAll")
+
+-- Shop & Sub-Automation Tab Components
+CreateToggle(Pages["Automatically"], "Auto Buy Upgrades", "AutoBuyShop")
+CreateToggle(Pages["Shop"], "Auto Purchase Pets", "AutoBuyPets")
+
+-- ==========================================
+-- GAMEPLAY AUTOMATION SYSTEMS
+-- ==========================================
+local ReplicatedStorageRemotes = {
+    Plant = ReplicatedStorage:FindFirstChild("PlantSeed") or ReplicatedStorage:FindFirstChild("Plant") or ReplicatedStorage:FindFirstChild("RemoteEvent"),
+    Shop = ReplicatedStorage:FindFirstChild("BuyItem") or ReplicatedStorage:FindFirstChild("ShopBuy"),
+    Pet = ReplicatedStorage:FindFirstChild("BuyPet") or ReplicatedStorage:FindFirstChild("PetShop")
+}
+
+-- Automation Worker Thread Loop
+task.spawn(function()
+    while task.wait(0.5) do
+        pcall(function()
+            -- Handling individual or batch seed planting
+            if Config.AutoPlantSeed or Config.AutoPlantAll then
+                if ReplicatedStorageRemotes.Plant then
+                    ReplicatedStorageRemotes.Plant:FireServer("DefaultSeed", Config.SelectedPosition)
+                end
+                if Config.PlantDelay > 0 then
+                    task.wait(Config.PlantDelay)
+                end
+            end
+            
+            -- Handling Shop progression purchases
+            if Config.AutoBuyShop then
+                if ReplicatedStorageRemotes.Shop then
+                    ReplicatedStorageRemotes.Shop:FireServer("Upgrade")
+                end
+            end
+
+            -- Handling Hatching/Pet purchases
+            if Config.AutoBuyPets then
+                if ReplicatedStorageRemotes.Pet then
+                    ReplicatedStorageRemotes.Pet:FireServer("BasicEgg")
+                end
+            end
+        end)
+    end
+end)
